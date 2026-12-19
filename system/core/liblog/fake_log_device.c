@@ -21,8 +21,10 @@
  */
 #include <log/logd.h>
 
+#include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 #include <ctype.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -355,7 +357,8 @@ static bool should_colorize() {
     if (cached)
         return should_colorize;
 
-    if (char *liblog_color = getenv("LIBLOG_COLOR")) {
+    const char *liblog_color = getenv("LIBLOG_COLOR");
+    if (liblog_color) {
         if (!strcmp(liblog_color, "always")) {
             should_colorize = true;
         } else if (!strcmp(liblog_color, "never")) {
@@ -365,9 +368,10 @@ static bool should_colorize() {
             exit(1);
         }
     } else {
-        should_colorize = isatty(STDOUT_FILENO);
+        should_colorize = isatty(STDERR_FILENO); /* log lines are written to stderr */
     }
 
+    cached = true;
     return should_colorize;
 }
 
