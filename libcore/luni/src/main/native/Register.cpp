@@ -57,14 +57,15 @@ jint JNI_OnLoad(JavaVM* vm, void*) {
 // DalvikVM calls this on shutdown, do any global cleanup here.
 // -- Very important if we restart multiple DalvikVMs in the same process to reset the state.
 void JNI_OnUnload(JavaVM* vm, void*) {
-    JNIEnv* env;
+    // ATL changed: ART unloads boot native libraries from ~JavaVMExt during
+    // DestroyJavaVM, after the shutdown thread was detached (it even CHECKs
+    // Thread::Current() == nullptr), so GetEnv() always fails here. Aborting
+    // made every clean exit end in SIGABRT. Nothing below needs a JNIEnv.
+    JNIEnv* env = nullptr;
     if (vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK) {
-        ALOGE("JavaVM::GetEnv() failed");
-        abort();
+        env = nullptr;
     }
     ALOGV("libjavacore JNI_OnUnload");
-
-    ScopedLocalFrame localFrame(env);
 
 #define UNREGISTER(FN) extern void FN(JNIEnv*); FN(env)
     UNREGISTER(unregister_libcore_icu_ICU);
