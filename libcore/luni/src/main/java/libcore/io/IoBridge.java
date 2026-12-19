@@ -668,6 +668,18 @@ public final class IoBridge {
 
             return fd;
         } catch (ErrnoException errnoException) {
+            // ATL changed: unlike on Android, IPv6 can be disabled on a Linux host
+            // (e.g. with ipv6.disable=1 or a kernel built without it), in which case every
+            // AF_INET6 socket fails with EAFNOSUPPORT and the app has no network at all.
+            // Fall back to an IPv4 socket; bind/connect/sendto already retry with an IPv4
+            // sockaddr when given an IPv4-mapped address on such a socket.
+            if (domain == AF_INET6 && errnoException.errno == EAFNOSUPPORT) {
+                try {
+                    return Libcore.os.socket(AF_INET, type, protocol);
+                } catch (ErrnoException ignored) {
+                    // report the original error
+                }
+            }
             throw errnoException.rethrowAsSocketException();
         }
     }

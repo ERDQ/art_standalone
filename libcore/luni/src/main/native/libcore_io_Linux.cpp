@@ -128,6 +128,19 @@ static bool isIPv4MappedAddress(const sockaddr *sa) {
             if (!inetAddressToSockaddrVerbatim(jni_env, java_addr, port, _ss, _salen)) { \
                 break; \
             } \
+            /* ATL changed: the IPv6 wildcard (::, e.g. Inet6Address.ANY used by \
+             * DatagramSocket() and ServerSocket()) has no IPv4 sockaddr of its own; \
+             * on an IPv4-only socket it means INADDR_ANY. */ \
+            if (_ss.ss_family == AF_INET6 && \
+                IN6_IS_ADDR_UNSPECIFIED(&reinterpret_cast<sockaddr_in6*>(&_ss)->sin6_addr)) { \
+                sockaddr_in _sin = {}; \
+                _sin.sin_family = AF_INET; \
+                _sin.sin_port = htons(port); \
+                _sin.sin_addr.s_addr = htonl(INADDR_ANY); \
+                memset(&_ss, 0, sizeof(_ss)); \
+                memcpy(&_ss, &_sin, sizeof(_sin)); \
+                _salen = sizeof(_sin); \
+            } \
             _sa = reinterpret_cast<sockaddr*>(&_ss); \
             _rc = NET_FAILURE_RETRY(jni_env, return_type, syscall_name, java_fd, ##args, _sa, _salen); \
         } \
