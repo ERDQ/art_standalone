@@ -206,7 +206,12 @@ bool OatFileAssistant::IsUpToDate() {
 
 std::unique_ptr<OatFile> OatFileAssistant::GetBestOatFile() {
   // framework-res.apk contains no dex files.
-  bool is_framework_res = dex_location_.compare(dex_location_.size() - (sizeof("framework-res.apk")-1), sizeof("framework-res.apk")-1, "framework-res.apk") == 0;
+  // (the length check matters: compare() throws std::out_of_range, which aborts
+  //  the runtime, for any dex location shorter than the suffix, e.g. "/tmp/a.jar")
+  static constexpr const char kFrameworkRes[] = "framework-res.apk";
+  constexpr size_t kFrameworkResLen = sizeof(kFrameworkRes) - 1;
+  bool is_framework_res = dex_location_.size() >= kFrameworkResLen &&
+      dex_location_.compare(dex_location_.size() - kFrameworkResLen, kFrameworkResLen, kFrameworkRes) == 0;
   if (!IsUpToDate() && !is_framework_res) {
     // Compile the dex file.
     std::vector<std::string> arg_vector;
